@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Iron Man: Eren Edition - Hassas Hitbox</title>
+    <style>
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background-color: #dfe6e9; }
+        canvas { display: block; background: linear-gradient(180deg, #74b9ff 0%, #ffffff 100%); image-rendering: pixelated; }
+        .ui-overlay { position: absolute; top: 30px; left: 30px; pointer-events: none; font-family: 'Segoe UI', sans-serif; }
+        #score { color: #d63031; font-size: 40px; font-weight: 900; text-shadow: 2px 2px 0px white; margin: 0; }
+    </style>
+</head>
+<body>
+    <div class="ui-overlay"><h1 id="score">SKOR: 0</h1></div>
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+
+        const ironManImg = new Image(); ironManImg.src = 'ironman.png';
+        const dikenImg = new Image(); dikenImg.src = 'diken.png';
+
+        let score = 0;
+        let gameSpeed = 7;
+        let maxSpeed = 14; 
+        let isGameOver = false;
+        let isCelebrated = false;
+        let frameCounter = 0;
+        const obstacles = [];
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            ironMan.y = canvas.height - ironMan.height;
+        }
+        window.addEventListener('resize', resize);
+
+        const ironMan = {
+            x: 100,
+            y: 0,
+            width: 160, height: 140,
+            dy: 0, jumpForce: 21, gravity: 0.95,
+            grounded: false
+        };
+
+        function jump() {
+            if (ironMan.grounded && !isGameOver && !isCelebrated) {
+                ironMan.dy = -ironMan.jumpForce;
+                ironMan.grounded = false;
+            }
+            if (isGameOver || isCelebrated) restart();
+        }
+
+        window.addEventListener('keydown', (e) => { if(e.code === 'Space') jump(); });
+        window.addEventListener('touchstart', (e) => { e.preventDefault(); jump(); }, {passive: false});
+        window.addEventListener('mousedown', jump);
+
+        function spawnObstacle() {
+            const width = 150;
+            const height = canvas.height * 0.18 + Math.random() * (canvas.height * 0.08);
+            obstacles.push({ x: canvas.width, y: canvas.height - height, width: width, height: height });
+        }
+
+        function restart() {
+            score = 0; gameSpeed = 7; obstacles.length = 0;
+            isGameOver = false; isCelebrated = false; frameCounter = 0;
+            ironMan.y = canvas.height - ironMan.height;
+            animate();
+        }
+
+        function animate() {
+            if (isGameOver || isCelebrated) return;
+            requestAnimationFrame(animate);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (score >= 1000) { celebrateEren(); return; }
+
+            ironMan.dy += ironMan.gravity;
+            ironMan.y += ironMan.dy;
+
+            if (ironMan.y + ironMan.height > canvas.height) {
+                ironMan.y = canvas.height - ironMan.height;
+                ironMan.dy = 0;
+                ironMan.grounded = true;
+            }
+
+            ctx.drawImage(ironManImg, ironMan.x, ironMan.y, ironMan.width, ironMan.height);
+
+            frameCounter++;
+            if (frameCounter % Math.max(70, Math.floor(140 - gameSpeed * 4)) === 0) spawnObstacle();
+
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                let o = obstacles[i];
+                o.x -= gameSpeed;
+                ctx.drawImage(dikenImg, o.x, o.y, o.width, o.height);
+
+                // --- ULTRA HASSAS HİTBOX AYARI ---
+                // Bu değerleri artırdıkça dokunma payı azalır (Karakter daha dayanıklı olur)
+                const hx = 100; // Resmin yanlarından 100 piksel içeri girdik (Sadece göbek bölgesi)
+                const hy = 50;  // Resmin üst/altından 50 piksel içeri girdik
+
+                if (ironMan.x + hx < o.x + o.width && 
+                    ironMan.x + ironMan.width - hx > o.x &&
+                    ironMan.y + hy < o.y + o.height && 
+                    ironMan.y + ironMan.height - hy > o.y) {
+                    gameOver();
+                }
+                if (o.x + o.width < 0) obstacles.splice(i, 1);
+            }
+
+            score += 0.4;
+            if (gameSpeed < maxSpeed) gameSpeed += 0.001; 
+            scoreElement.innerText = "SKOR: " + Math.floor(score);
+        }
+
+        function gameOver() {
+            isGameOver = true;
+            ctx.fillStyle = "rgba(0,0,0,0.8)"; ctx.fillRect(0,0,canvas.width,canvas.height);
+            ctx.fillStyle = "#ff4444"; ctx.textAlign = "center"; ctx.font = "bold 50px Arial";
+            ctx.fillText("SİSTEM ARIZASI!", canvas.width/2, canvas.height/2);
+            ctx.fillStyle = "white"; ctx.font = "20px Arial";
+            ctx.fillText("Tekrar denemek için tıkla", canvas.width/2, canvas.height/2 + 60);
+        }
+
+        function celebrateEren() {
+            isCelebrated = true;
+            ctx.fillStyle = "rgba(214, 48, 49, 0.95)"; ctx.fillRect(0,0,canvas.width,canvas.height);
+            ctx.fillStyle = "gold"; ctx.textAlign = "center"; ctx.font = "bold 45px Arial";
+            ctx.fillText("TEBRİKLER EREN!", canvas.width/2, canvas.height/2);
+            ctx.fillStyle = "white"; ctx.font = "25px Arial";
+            ctx.fillText("Stark Industries seninle gurur duyuyor!", canvas.width/2, canvas.height/2 + 50);
+        }
+
+        resize();
+        let loaded = 0;
+        [ironManImg, dikenImg].forEach(img => img.onload = () => { if(++loaded === 2) animate(); });
+    </script>
+</body>
+</html>
